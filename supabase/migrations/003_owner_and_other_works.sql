@@ -235,7 +235,7 @@ begin
     f.updated_at,
     count(*) over()::bigint as total_count
   from filtered f
-  order by f.entry_date desc, f.created_at desc
+  order by f.entry_date desc, f.updated_at desc, f.created_at desc
   limit safe_limit
   offset safe_offset;
 end;
@@ -323,7 +323,7 @@ begin
     f.updated_at,
     count(*) over()::bigint as total_count
   from filtered f
-  order by f.entry_date desc, f.created_at desc
+  order by f.entry_date desc, f.updated_at desc, f.created_at desc
   limit safe_limit
   offset safe_offset;
 end;

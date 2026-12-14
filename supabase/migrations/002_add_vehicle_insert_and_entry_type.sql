@@ -121,6 +121,7 @@ begin
     case when safe_sort_by = 'company_name' and safe_sort_dir = 'desc' then lower(f.company_name) end desc,
     case when safe_sort_by = 'operator_name' and safe_sort_dir = 'asc' then lower(f.operator_name) end asc,
     case when safe_sort_by = 'operator_name' and safe_sort_dir = 'desc' then lower(f.operator_name) end desc,
+    f.updated_at desc,
     f.created_at desc
   limit safe_limit
   offset safe_offset;

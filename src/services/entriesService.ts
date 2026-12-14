@@ -49,9 +49,9 @@ export async function createVehicle(vehicleName: string, nextOrder: number): Pro
 export async function fetchAutocompleteOptions(): Promise<AutocompleteOptions> {
   const client = requireClient();
   const [companiesRes, partiesRes, operatorsRes] = await Promise.all([
-    client.from('companies').select('company_name').order('company_name', { ascending: true }),
-    client.from('parties').select('party_name').order('party_name', { ascending: true }),
-    client.from('operators').select('operator_name').order('operator_name', { ascending: true }),
+    client.from('companies').select('company_name').order('company_name', { ascending: true }).limit(250),
+    client.from('parties').select('party_name').order('party_name', { ascending: true }).limit(250),
+    client.from('operators').select('operator_name').order('operator_name', { ascending: true }).limit(250),
   ]);
 
   if (companiesRes.error) throw companiesRes.error;

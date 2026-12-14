@@ -58,7 +58,14 @@ import {
 } from './utils/csv';
 import { formatHeaderDate } from './utils/date';
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 15;
+
+function mergeUniqueOption(list: string[], value: string): string[] {
+  const trimmed = value.trim();
+  if (!trimmed) return list;
+  if (list.some((item) => item.toLowerCase() === trimmed.toLowerCase())) return list;
+  return [...list, trimmed].sort((a, b) => a.localeCompare(b));
+}
 
 export function App() {
   // Theme (UI preference only; Light by default)
@@ -136,7 +143,7 @@ export function App() {
     const timer = window.setTimeout(() => {
       setDebouncedGlobalSearch(globalSearchInput.trim());
       setPage(0);
-    }, 200);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [globalSearchInput]);
 
@@ -144,7 +151,7 @@ export function App() {
     const timer = window.setTimeout(() => {
       setDebouncedVehicleSearch(vehicleSearchInput.trim());
       setPage(0);
-    }, 200);
+    }, 300);
     return () => window.clearTimeout(timer);
   }, [vehicleSearchInput]);
 
@@ -272,18 +279,42 @@ export function App() {
   ) => {
     if (options.editingId) {
       await updateDailyEntry(options.editingId, input);
+      if (editingEntry && editingEntry.vehicle_id !== input.vehicle_id) {
+        setVehicles((prev) =>
+          prev.map((v) => {
+            if (v.vehicle_id === editingEntry.vehicle_id) {
+              return { ...v, entry_count: Math.max(0, v.entry_count - 1) };
+            }
+            if (v.vehicle_id === input.vehicle_id) {
+              return { ...v, entry_count: v.entry_count + 1 };
+            }
+            return v;
+          })
+        );
+      }
       setFormOpen(false);
       setEditingEntry(null);
       showToast('Entry updated successfully.');
     } else {
       await createDailyEntry(input, options.clientRequestId);
+      setVehicles((prev) =>
+        prev.map((v) =>
+          v.vehicle_id === input.vehicle_id ? { ...v, entry_count: v.entry_count + 1 } : v
+        )
+      );
       if (!options.addAnother) {
         setFormOpen(false);
       }
       showToast('Entry saved successfully.');
     }
 
-    await Promise.all([loadMetadata(), loadEntries()]);
+    setAutocomplete((prev) => ({
+      companies: mergeUniqueOption(prev.companies, input.company_name),
+      parties: mergeUniqueOption(prev.parties, input.party_name),
+      operators: mergeUniqueOption(prev.operators, input.operator_name),
+    }));
+
+    await loadEntries();
   };
 
   const handleAddVehicle = async (vehicleName: string) => {
@@ -307,7 +338,11 @@ export function App() {
       if (!options.addAnother) setOwnerModalOpen(false);
       showToast('Owner work saved.');
     }
-    await Promise.all([loadMetadata(), loadOwnerWorks()]);
+    setAutocomplete((prev) => ({
+      ...prev,
+      companies: mergeUniqueOption(prev.companies, input.company_name),
+    }));
+    await loadOwnerWorks();
   };
 
   const handleDeleteOwnerWork = async (entry: OwnerWorkEntry) => {
@@ -335,7 +370,12 @@ export function App() {
       if (!options.addAnother) setOtherModalOpen(false);
       showToast('Other work saved.');
     }
-    await Promise.all([loadMetadata(), loadOtherWorks()]);
+    setAutocomplete((prev) => ({
+      ...prev,
+      companies: mergeUniqueOption(prev.companies, input.company_name),
+      parties: mergeUniqueOption(prev.parties, input.party_name),
+    }));
+    await loadOtherWorks();
   };
 
   const handleDeleteOtherWork = async (entry: OtherWorkEntry) => {
@@ -354,9 +394,17 @@ export function App() {
     setIsDeleting(true);
     try {
       await deleteDailyEntry(deletingEntry.id);
+      const deletedVehicleId = deletingEntry.vehicle_id;
       setDeletingEntry(null);
+      setVehicles((prev) =>
+        prev.map((v) =>
+          v.vehicle_id === deletedVehicleId
+            ? { ...v, entry_count: Math.max(0, v.entry_count - 1) }
+            : v
+        )
+      );
       showToast('Entry deleted.');
-      await Promise.all([loadMetadata(), loadEntries()]);
+      await loadEntries();
     } catch (err) {
       setDataError(err instanceof Error ? err.message : 'Failed to delete entry.');
     } finally {
